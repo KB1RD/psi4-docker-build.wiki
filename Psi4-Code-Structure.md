@@ -74,3 +74,7 @@ psi::Matrix::save(psi::PSIO*, unsigned long, psi::Matrix::SaveType)
 ```
 
 Unfortunately, the error isn't very helpful in determining this; I only figured out the cause by guessing that perhaps some stuff had been left over from the last calculation (since both calculations worked independently) and searching "psi4 clean up" online...
+
+## Issues with Cleaning
+
+I should note that sometimes, I've still seen issues even after cleaning. In these cases, restart Python completely. This can be an issue with Jupyter notebooks.
