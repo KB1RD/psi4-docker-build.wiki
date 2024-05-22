@@ -82,6 +82,7 @@ I should note that sometimes, I've still seen issues even after cleaning. In the
 # Adding Functionals
 
 * As documented above, functionals are implemented in `psi4/driver/procrouting/dft/`
+
 * Code in `dft_builder.py` initializes all functionals based on dictionaries stored in `*_functionals.py` files
   * Dict format is defined [here](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L33). Yes, the unbalanced curly braces are a typo.
 * Functionals in `libxc_functionals.py` are **pure** LibXC functionals -- Both the exchange and correlation components are implemented in LibXC as part of the same code
@@ -89,9 +90,18 @@ I should note that sometimes, I've still seen issues even after cleaning. In the
   * Most functionals are listed out like so: `"xc_functionals": {"<NAME>": {}}`, where `<NAME>` is the [LibXC functional name](https://libxc.gitlab.io/functionals/). The empty `{}` means that none of the constants/parameters to the functional are modified.
   * These are missing citation and description fields since these are provided in the [LibXC docs](https://libxc.gitlab.io/functionals/).
   * Implementing these functionals is really easy: Find the corresponding line in the functional list, and put that name in the `"xc_functionals"` field. Optionally add aliases.
+
 * Everything else is a bit more complex, and uses more [Superfunctional fields](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L33)
   * These functionals are build from X and C components from LibXC. Simply [add them individually.](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/mgga_functionals.py#L288)
   * Citations are not needed if the citation is the same as that from LibXC. However, many papers introduce novel combinations of existing density functionals. Citations **are** needed (as the citation is not in LibXC) for these. [Example](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/gga_functionals.py#L34).
+  * All exchange functionals come directly from LibXC, except for the following caveats:
+    * The Hartree-Fock Exchange, which is defined OUTSIDE of the [`"x_functionals"` field](https://github.com/UBCC3/psi4/blob/ba3164c5be93d511ed8118b313f187171883dd71/psi4/driver/procrouting/dft/lda_functionals.py#L57). Notice there I replaced the whole LibXC functional field with the `x_hf` exchange, and turned the `alpha` up to 1 to make it appear. (**TODO:** Was I also supposed to turn the beta up??)
+    * Functionals with [tweaks to the constant terms](https://github.com/psi4/psi4/blob/master/psi4/driver/procrouting/dft/hyb_functionals.py#L134) presumably based on a refit. These still come from libxc, but LibXC is told to apply those tweaks.
+    * A mix of a density functional and the [Hartree-Fock exchange](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/hyb_functionals.py#L263). The DFT still comes from LibXC, but has an additional constant coefficient.
+    * Psi4 implements the [mp2 correlation directly](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L67). I guess its the [correlation analog of the `x_hf` parameter](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dh_functionals.py#L357), as it is similarly used in mixed functionals.
+    * Presumably, a mix of density functionals with alphas that sum to one. See below. Haven't tried this yet, hasn't been done.
+  * Again, aliases should be used to make life for everyone easier.
+  * Those are all the examples I can think of?
   * The exact formula for constructing one of these functionals is [defined at the top of the superfunctional header file](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/superfunctional.h#L55):
     * `E_XC = E_X + E_C + E(-D)`
     * `E_X  = (1-\alpha_x) E_X^DFA [\omega_x] + \alpha_x E_X^HF + (1-\alpha_x) E_X^HF,LR`
@@ -100,3 +110,18 @@ I should note that sometimes, I've still seen issues even after cleaning. In the
     * ~**TODO:**~ Can alpha parameters be used to make a linear combination? Note: won't work for linear combination of same fnctl with different "tweaks".
     * **EDIT:** Yes, it can! The alpha paramater for an [X fnctl is actually `(1-alpha)`](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/functional.h#L54), and the alpha parameter for the HF energy is specified separately. Notice how for the hybrid fnctls, the alphas between the X fnctl and the X HF always add to 1 -- This is because the former is alpha and the latter is `(1-alpha)`. Because the alphas are split up, we can actually (kindof) abuse this for a linear combination.
   * **TL;DR** - Psi4 redefines `"alpha"` to mean a coefficient for each place where it is defined. Hence, to implement a linear combination of several density functionals, *no modification of the Psi4 codebase needs to be done*. The [comment at the top of the superfunctional file](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/functional.h#L45) is wrong.
+
+* Dispersion
+  * Dispersion is referred to by the `-whatever` at the end of the DFT name. Ex, `B3LYP-D3` has `D3` dispersion correction.
+  * Many dispersion-corrected functionals are built [from QCEngine](https://github.com/MolSSI/QCEngine/blob/master/qcengine/programs/empirical_dispersion_resources.py).
+    * Dispersion correction coeffs are [pulled from that file](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L157) and added as new density functionals. Some functionals that I have implemented are "magically" dispersion-corrected by QCengine. I don't have to do a thing and `OLYP-D3BJ` shows up in my DFT list after I add `OLYP` itself.
+    * You can also [manually specify dispersion parameters](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/hyb_functionals.py#L559). The QCEngine corrected version is not created if a DFT with the same name already exists. Be sure you get **ALL** the aliases or a QCengine version could end up being loaded alongside your new version with a similar name (ex, difference of a `-` and `_` could mean that you load dispersion corrections from a different source!)
+    * Finally, LibXC has some dispersion corrections build in. See `HYB_GGA_XC_WB97X_D3` for example. I don't understand the role of the [additional dispersion definition](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/libxc_functionals.py#L113) here. **TODO:** Does this dispersion definition have an effect? Wouldn't this add the dispersion correction twice?
+
+* Misc other stuff
+  * DFTs are added in order. Colliding names are ignored; First functional to be added wins. As I said above, make sure that your aliases are the same so you don't end up with functionals from different sources with equivalent (but slightly different) names.
+  * [Superfunctional `grac_*`](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/superfunctional.h#L85) -- **TODO**: What does it do? How do I use it in the dict schema?
+  * [Superfunctional VV10](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/superfunctional.h#L93) -- **TODO:** Is it being used? If so, where? How do I use it in the dict schema?
+
+## Process
+As you can see, implementing DFTs isn't very difficult, but requires that you have the right functionals and constants.
