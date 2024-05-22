@@ -128,18 +128,21 @@ As you can see, implementing new functionals isn't very difficult, so long as th
 
 Adding functionals can be difficult for the reasons [outlined by the LibXC devs](https://pubs.aip.org/aip/jcp/article/159/11/114116/2911808/Reproducibility-of-density-functional#85286494). In short, it's a documentation problem. I generally follow these steps to implement a functional:
 
-* Can I find an existing functional by the same name in Psi4?
+* **Can I find an existing functional by the same name in Psi4?**
   * If not, can I find something similar that contains some part of the functional name? If so, check that these aren't actually the same functional with a different naming convention
-* Can I find an existing functional by the same name in LibXC?
+
+* **Can I find an existing functional by the same name in LibXC?**
   * If its an XC fnctl, just add it to `xc_functionals.py`
   * If it is only an X or C component, first find the paper (see below). In these cases, the fnctl is made using the X or C component of an existing functional. The paper will have more details.
-* Find the paper. Assuming you have a source listing out a bunch of functionals with several citations: The citation you are looking for will be unique to that functional. If none of the citations are unique to that fnctl, you probably have a BPBE situation on your hands. See below.
+
+* **Find the paper.** Assuming you have a source listing out a bunch of functionals with several citations: The citation you are looking for will be unique to that functional. If none of the citations are unique to that fnctl, you probably have a BPBE situation on your hands. See below.
   * If there's a DOI number, use that: `https://doi.org/<DOI NUMBER>`. That's easiest and I frankly don't know why citations don't always include DOI info since it is always the most reliable in my experience.
   * I find that just pasting the citation into DuckDuckGo is the best way to find it. Once you have the paper, verify that ALL of the details match the citation. Sometimes, search engines pull up the wrong result
   * Sometimes, you actually have to use the search tools on the particular journal's website.
   * Search for the citation in LibXC and Psi4. Perhaps it has already been implemented in one of these locations; If so, follow the instructions above for adding the fnctl, but do verify that it is actually the same fnctl.
     * Tip for searching: Find a number that's probably unique and included in every citation. Page number is a good example: There may be other unrelated citations with the same page number, but there are fewer to sift through. Since you are searching by one field alone, you can use Ctrl + F and `grep` without worrying about slight differences in formatting.
-* If none of that works, you've found a difficult DFT. It is possible that there's no implementation in LibXC, so you'd have to write your own. I am currently ignoring any such functionals since they're to complicated for a first past. There are a few things you can try:
+
+* **If none of that works,** you've found a difficult DFT. It is possible that there's no implementation in LibXC, so you'd have to write your own. I am currently ignoring any such functionals since they're to complicated for a first past. There are a few things you can try:
   * Read the paper (if you have it) very carefully. You may find that the DFT is actually built out of other DFTs (which do have impls), or might go by a different name, or is basically the same as another paper with a different name.
   * Make sure you have the right paper. Often times, the papers don't actually name their own functionals, so this is really a pain.
   * Double check that its not actually in Psi4 or LibXC. It can be easy to miss if there's a citation issue.
