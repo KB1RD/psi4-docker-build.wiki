@@ -78,3 +78,25 @@ Unfortunately, the error isn't very helpful in determining this; I only figured 
 ## Issues with Cleaning
 
 I should note that sometimes, I've still seen issues even after cleaning. In these cases, restart Python completely. This can be an issue with Jupyter notebooks.
+
+# Adding Functionals
+
+* As documented above, functionals are implemented in `psi4/driver/procrouting/dft/`
+* Code in `dft_builder.py` initializes all functionals based on dictionaries stored in `*_functionals.py` files
+  * Dict format is defined [here](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L33). Yes, the unbalanced curly braces are a typo.
+* Functionals in `libxc_functionals.py` are **pure** LibXC functionals -- Both the exchange and correlation components are implemented in LibXC as part of the same code
+  * The `"xc_functionals"` map lists out the XC functionals and their arguments to use from LibXC. I have never seen a case where more than one functional is present, but it seems like the code [can support it](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L266).
+  * Most functionals are listed out like so: `"xc_functionals": {"<NAME>": {}}`, where `<NAME>` is the [LibXC functional name](https://libxc.gitlab.io/functionals/). The empty `{}` means that none of the constants/parameters to the functional are modified.
+  * These are missing citation and description fields since these are provided in the [LibXC docs](https://libxc.gitlab.io/functionals/).
+  * Implementing these functionals is really easy: Find the corresponding line in the functional list, and put that name in the `"xc_functionals"` field. Optionally add aliases.
+* Everything else is a bit more complex, and uses more [Superfunctional fields](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L33)
+  * These functionals are build from X and C components from LibXC. Simply [add them individually.](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/mgga_functionals.py#L288)
+  * Citations are not needed if the citation is the same as that from LibXC. However, many papers introduce novel combinations of existing density functionals. Citations **are** needed (as the citation is not in LibXC) for these. [Example](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/gga_functionals.py#L34).
+  * The exact formula for constructing one of these functionals is [defined at the top of the superfunctional header file](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/superfunctional.h#L55):
+    * `E_XC = E_X + E_C + E(-D)`
+    * `E_X  = (1-\alpha_x) E_X^DFA [\omega_x] + \alpha_x E_X^HF + (1-\alpha_x) E_X^HF,LR`
+    * `E_C  = E_C^DFA [\omega_c] + \alpha_c E_C^MP2`
+    * ~**TODO:**~ I'm not entirely convinced that this is right... There is more than one alpha parameter. See the difference between [here](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L309) and [here](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L346) (latter link using defs [here](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L302), and [here](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/driver/procrouting/dft/dft_builder.py#L329)) -- No, it isn't the whole story, see below...
+    * ~**TODO:**~ Can alpha parameters be used to make a linear combination? Note: won't work for linear combination of same fnctl with different "tweaks".
+    * **EDIT:** Yes, it can! The alpha paramater for an [X fnctl is actually `(1-alpha)`](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/functional.h#L54), and the alpha parameter for the HF energy is specified separately. Notice how for the hybrid fnctls, the alphas between the X fnctl and the X HF always add to 1 -- This is because the former is alpha and the latter is `(1-alpha)`. Because the alphas are split up, we can actually (kindof) abuse this for a linear combination.
+  * **TL;DR** - Psi4 redefines `"alpha"` to mean a coefficient for each place where it is defined. Hence, to implement a linear combination of several density functionals, *no modification of the Psi4 codebase needs to be done*. The [comment at the top of the superfunctional file](https://github.com/psi4/psi4/blob/bf9d20fc579995b0bc2c38b749a31c0d6f85c82e/psi4/src/psi4/libfunctional/functional.h#L45) is wrong.
