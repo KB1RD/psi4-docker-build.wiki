@@ -128,7 +128,7 @@ As you can see, implementing new functionals isn't very difficult, so long as th
 
 Adding functionals can be difficult for the reasons [outlined by the LibXC devs](https://pubs.aip.org/aip/jcp/article/159/11/114116/2911808/Reproducibility-of-density-functional#85286494). In short, it's a documentation problem. I generally follow these steps to implement a functional:
 
-**I am keeping track of the functionals that I am looking for, where they are, who has implemented them, and whether the changes have been merged into Psi4 [here](https://github.com/UBCC3/adding-psi4-functionals/blob/master/paper_dfts.fods)**
+**I am keeping track of the functionals that I am looking for, where they are, who has implemented them, and whether the changes have been merged into Psi4 [here](https://github.com/UBCC3/adding-psi4-functionals/blob/master/paper_dfts.fods).** That file is a flat Open Document spreadsheet (rather than the zipped .ods version) since binary files shouldn't be in version control. Some software (i.e, word) can't open it though. LibreOffice can.
 
 * **Can I find an existing functional by the same name in Psi4?**
   * If not, can I find something similar that contains some part of the functional name? If so, check that these aren't actually the same functional with a different naming convention
